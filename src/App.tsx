@@ -43,9 +43,9 @@ export function sortByTime(list: Medicine[]): Medicine[] {
   return [...list].sort((a, b) => a.time.localeCompare(b.time) || a.name.localeCompare(b.name));
 }
 
-function newId(list: Medicine[], extra: Medicine | null): number {
-  const ids = list.map((m) => m.id);
-  if (extra) ids.push(extra.id);
+// Deleted medicines can come back with Undo, so their ids stay reserved.
+function newId(list: Medicine[], deleted: Medicine[]): number {
+  const ids = [...list, ...deleted].map((m) => m.id);
   return ids.length === 0 ? 1 : Math.max(...ids) + 1;
 }
 
@@ -56,7 +56,9 @@ export default function App() {
   const [dose, setDose] = useState('');
   const [time, setTime] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
-  const [lastDeleted, setLastDeleted] = useState<Medicine | null>(null);
+  // Most recently deleted medicine is last. Undo brings them back one at a time.
+  const [deleted, setDeleted] = useState<Medicine[]>([]);
+  const lastDeleted = deleted.length > 0 ? deleted[deleted.length - 1] : null;
   const [editingId, setEditingId] = useState<number | null>(null);
 
   const nameId = useId();
@@ -93,7 +95,7 @@ export default function App() {
     if (found.length > 0) return;
 
     const medicine: Medicine = {
-      id: newId(medicines, lastDeleted),
+      id: newId(medicines, deleted),
       name: trimmedName,
       dose: dose.trim(),
       time,
@@ -111,7 +113,7 @@ export default function App() {
 
   function deleteMedicine(medicine: Medicine) {
     setMedicines((list) => list.filter((m) => m.id !== medicine.id));
-    setLastDeleted(medicine);
+    setDeleted((stack) => [...stack, medicine]);
     if (editingId === medicine.id) setEditingId(null);
   }
 
@@ -119,7 +121,7 @@ export default function App() {
     if (!lastDeleted) return;
     const restored = lastDeleted;
     setMedicines((list) => sortByTime([...list, restored]));
-    setLastDeleted(null);
+    setDeleted((stack) => stack.slice(0, -1));
   }
 
   function saveEdit(id: number, newDose: string, newTime: string) {
