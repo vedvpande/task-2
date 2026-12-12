@@ -13,6 +13,7 @@ export type Medicine = {
 type Filter = 'all' | 'toTake' | 'taken';
 
 export const STORAGE_KEY = 'medicine-reminders';
+const DUPLICATE_MESSAGE = 'This medicine is already in the list at that time';
 
 function isMedicine(value: unknown): value is Medicine {
   if (typeof value !== 'object' || value === null) return false;
@@ -87,7 +88,7 @@ export default function App() {
       found.length === 0 &&
       medicines.some((m) => m.name.toLowerCase() === trimmedName.toLowerCase() && m.time === time)
     ) {
-      found.push('This medicine is already in the list at that time');
+      found.push(DUPLICATE_MESSAGE);
     }
     setErrors(found);
     if (found.length > 0) return;
@@ -122,11 +123,21 @@ export default function App() {
     setLastDeleted(null);
   }
 
-  function saveEdit(id: number, newDose: string, newTime: string) {
+  function saveEdit(id: number, newDose: string, newTime: string): string | null {
+    const edited = medicines.find((m) => m.id === id);
+    if (
+      edited &&
+      medicines.some(
+        (m) => m.id !== id && m.name.toLowerCase() === edited.name.toLowerCase() && m.time === newTime,
+      )
+    ) {
+      return DUPLICATE_MESSAGE;
+    }
     setMedicines((list) =>
       sortByTime(list.map((m) => (m.id === id ? { ...m, dose: newDose.trim(), time: newTime } : m))),
     );
     setEditingId(null);
+    return null;
   }
 
   const filters: { key: Filter; label: string }[] = [
@@ -236,7 +247,8 @@ type ItemProps = {
   onDelete: () => void;
   onEdit: () => void;
   onCancelEdit: () => void;
-  onSave: (dose: string, time: string) => void;
+  /** Returns an error message if the change is not allowed, otherwise null. */
+  onSave: (dose: string, time: string) => string | null;
   buttonClass: string;
   inputClass: string;
 };
@@ -261,7 +273,8 @@ function MedicineItem({ medicine, editing, onToggle, onDelete, onEdit, onCancelE
       setError('Please choose a time');
       return;
     }
-    onSave(newDose, newTime);
+    const saveError = onSave(newDose, newTime);
+    if (saveError) setError(saveError);
   }
 
   const text = [medicine.name, medicine.dose, medicine.time].filter((part) => part !== '').join(', ');
