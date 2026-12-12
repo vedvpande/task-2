@@ -173,6 +173,32 @@ describe('My Medicine Reminders', () => {
     expect(screen.queryByLabelText('New dose')).not.toBeInTheDocument();
   });
 
+  it('refuses an edit that makes a duplicate name and time', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await addMedicine(user, 'vitamin d', '2 tablets', '18:00');
+    await user.click(screen.getByRole('button', { name: 'Edit vitamin d' }));
+    const newTime = screen.getByLabelText('New time');
+    await user.clear(newTime);
+    await user.type(newTime, '12:00');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('This medicine is already in the list at that time')).toBeInTheDocument();
+    expect(screen.getByLabelText('New time')).toHaveValue('12:00');
+    expect(itemTexts().some((t) => t.includes('vitamin d, 2 tablets, 18:00'))).toBe(true);
+  });
+
+  it('allows changing only the dose without calling it a duplicate of itself', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Edit Vitamin D' }));
+    const newDose = screen.getByLabelText('New dose');
+    await user.clear(newDose);
+    await user.type(newDose, '2 tablets');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.queryByText('This medicine is already in the list at that time')).not.toBeInTheDocument();
+    expect(itemTexts().some((t) => t.includes('Vitamin D, 2 tablets, 12:00'))).toBe(true);
+  });
+
   it('remembers changes across reloads', async () => {
     const user = userEvent.setup();
     const { unmount } = render(<App />);
