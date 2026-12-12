@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import data from './data.json';
 
 // Fictional medicines only: this is a practice app.
@@ -66,6 +66,19 @@ export default function App() {
   const doseId = useId();
   const timeId = useId();
 
+  // Keyboard users lose their place when the button they pressed disappears.
+  // After a delete, move focus to Undo; after an undo, to the restored medicine.
+  const undoRef = useRef<HTMLButtonElement>(null);
+  const [focusUndo, setFocusUndo] = useState(false);
+  const [focusMedicineId, setFocusMedicineId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (focusUndo) {
+      undoRef.current?.focus();
+      setFocusUndo(false);
+    }
+  }, [focusUndo]);
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(medicines));
@@ -115,6 +128,7 @@ export default function App() {
   function deleteMedicine(medicine: Medicine) {
     setMedicines((list) => list.filter((m) => m.id !== medicine.id));
     setDeleted((stack) => [...stack, medicine]);
+    setFocusUndo(true);
     if (editingId === medicine.id) setEditingId(null);
   }
 
@@ -123,6 +137,8 @@ export default function App() {
     const restored = lastDeleted;
     setMedicines((list) => sortByTime([...list, restored]));
     setDeleted((stack) => stack.slice(0, -1));
+    // More to undo: focus stays on Undo. Last one: the Undo bar goes away.
+    if (deleted.length === 1) setFocusMedicineId(restored.id);
   }
 
   function saveEdit(id: number, newDose: string, newTime: string): string | null {
@@ -194,7 +210,7 @@ export default function App() {
       {lastDeleted && (
         <div role="status" className="mt-3 flex items-center gap-3 rounded-md bg-slate-100 px-3 py-2 text-sm">
           <span>{`Deleted ${lastDeleted.name}`}</span>
-          <button type="button" onClick={undoDelete} className={`${buttonClass} bg-slate-700 text-white hover:bg-slate-800`}>
+          <button ref={undoRef} type="button" onClick={undoDelete} className={`${buttonClass} bg-slate-700 text-white hover:bg-slate-800`}>
             Undo
           </button>
         </div>
@@ -206,7 +222,10 @@ export default function App() {
             key={f.key}
             type="button"
             aria-pressed={filter === f.key}
-            onClick={() => setFilter(f.key)}
+            onClick={() => {
+              setFilter(f.key);
+              setFocusMedicineId(null);
+            }}
             className={`${buttonClass} border ${
               filter === f.key ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-400 bg-white text-slate-900 hover:bg-slate-100'
             }`}
@@ -226,6 +245,8 @@ export default function App() {
         {visible.map((m) => (
           <MedicineItem
             key={m.id}
+            focusCheckbox={focusMedicineId === m.id}
+            onFocused={() => setFocusMedicineId(null)}
             medicine={m}
             editing={editingId === m.id}
             onToggle={() => toggleTaken(m.id)}
@@ -243,6 +264,8 @@ export default function App() {
 }
 
 type ItemProps = {
+  focusCheckbox: boolean;
+  onFocused: () => void;
   medicine: Medicine;
   editing: boolean;
   onToggle: () => void;
@@ -255,12 +278,20 @@ type ItemProps = {
   inputClass: string;
 };
 
-function MedicineItem({ medicine, editing, onToggle, onDelete, onEdit, onCancelEdit, onSave, buttonClass, inputClass }: ItemProps) {
+function MedicineItem({ focusCheckbox, onFocused, medicine, editing, onToggle, onDelete, onEdit, onCancelEdit, onSave, buttonClass, inputClass }: ItemProps) {
   const [newDose, setNewDose] = useState(medicine.dose);
   const [newTime, setNewTime] = useState(medicine.time);
   const [error, setError] = useState('');
   const doseId = useId();
   const timeId = useId();
+  const checkboxRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (focusCheckbox) {
+      checkboxRef.current?.focus();
+      onFocused();
+    }
+  }, [focusCheckbox, onFocused]);
 
   function startEdit() {
     setNewDose(medicine.dose);
@@ -285,6 +316,7 @@ function MedicineItem({ medicine, editing, onToggle, onDelete, onEdit, onCancelE
     <li className="rounded-lg border border-slate-300 bg-white p-3">
       <div className="flex flex-wrap items-center gap-3">
         <input
+          ref={checkboxRef}
           type="checkbox"
           checked={medicine.taken}
           onChange={onToggle}
