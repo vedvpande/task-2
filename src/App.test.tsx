@@ -141,6 +141,35 @@ describe('My Medicine Reminders', () => {
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   });
 
+  it('keeps keyboard focus in place after delete and undo', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    screen.getByRole('button', { name: 'Delete Eye drops' }).focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByText('Deleted Eye drops')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    expect(itemTexts()).toHaveLength(4);
+    expect(screen.getByLabelText('Taken: Eye drops')).toHaveFocus();
+  });
+
+  it('keeps focus on Undo while there are more deletes to undo', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Delete Eye drops' }));
+    await user.click(screen.getByRole('button', { name: 'Delete Iron tablet' }));
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    expect(screen.getByText('Deleted Eye drops')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    expect(itemTexts()).toHaveLength(4);
+    expect(screen.getByLabelText('Taken: Eye drops')).toHaveFocus();
+  });
+
   it('shows "No medicines yet" when the list is empty', async () => {
     const user = userEvent.setup();
     render(<App />);
