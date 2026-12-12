@@ -121,6 +121,26 @@ describe('My Medicine Reminders', () => {
     expect(screen.queryByText('Deleted Eye drops')).not.toBeInTheDocument();
   });
 
+  it('undoes several deletes, most recent first', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Delete Eye drops' }));
+    await user.click(screen.getByRole('button', { name: 'Delete Iron tablet' }));
+    expect(itemTexts()).toHaveLength(2);
+    expect(screen.getByText('Deleted Iron tablet')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(itemTexts()).toHaveLength(3);
+    expect(screen.getByText('Deleted Eye drops')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    const texts = itemTexts();
+    expect(texts).toHaveLength(4);
+    expect(texts[1]).toContain('Eye drops');
+    expect(texts[3]).toContain('Iron tablet');
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+  });
+
   it('shows "No medicines yet" when the list is empty', async () => {
     const user = userEvent.setup();
     render(<App />);
